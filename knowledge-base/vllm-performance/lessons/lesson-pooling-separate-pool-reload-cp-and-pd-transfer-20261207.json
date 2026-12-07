@@ -1,0 +1,74 @@
+{
+  "applies_to": {
+    "hardware": [
+      "Ascend950DT"
+    ],
+    "models": [
+      "Qwen3.8-Flash-Next"
+    ],
+    "software_versions": {
+      "vLLM-Ascend nightly": "r202 / r220 / r228"
+    },
+    "workload_modes": [
+      "PD disaggregation",
+      "URMA layerwise",
+      "multi-prefix"
+    ]
+  },
+  "body": {
+    "apply_when": [
+      "高命中长前缀的 TTFT 或吞吐退化，现场同时有逐层池化、CP 或跨机 KV 交接。"
+    ],
+    "avoid_when": [
+      "用一个低负载微测或单请求 profile 外推大并发的路径占比。"
+    ],
+    "guidance": "先核对运行进程中池协议与 Mooncake/HIXL 协议各自实际生效值。以同一热前缀直打 P 和走 Proxy，对齐 P 排队/Prefill、逐层池回读等待、P 内 all-gather、P→D 完成。在分片对照里同时记录可分配 KV、临时峰值、冷与热、P90、吞吐和实际命中。正负样本按协议保留。",
+    "limitations": [
+      "按阶段配对的通用流程在项目中只有部分步骤实证。现有 C32 还没拆出每一段的独立贡献。"
+    ]
+  },
+  "created_at": "2026-12-07",
+  "evidence": [
+    {
+      "ref": "case:case-qwen38-r202-pooling-degradation-20261130",
+      "role": "现场对照案例"
+    },
+    {
+      "ref": "case:case-qwen38-r210-r220-tp4-urma-p32k-20261204",
+      "role": "现场对照案例"
+    },
+    {
+      "ref": "case:case-qwen38-r220-pcp4-dcp4-20261205",
+      "role": "现场对照案例"
+    },
+    {
+      "ref": "case:case-qwen38-r228-pcp4-dcp4-retest-20261206",
+      "role": "现场对照案例"
+    }
+  ],
+  "id": "lesson-pooling-separate-pool-reload-cp-and-pd-transfer-20261207",
+  "kind": "lesson",
+  "observed_at": "2026-12-06",
+  "related_ids": [
+    "case-qwen38-r202-pooling-degradation-20261130",
+    "case-qwen38-r210-r220-tp4-urma-p32k-20261204",
+    "case-qwen38-r220-pcp4-dcp4-20261205",
+    "case-qwen38-r228-pcp4-dcp4-retest-20261206"
+  ],
+  "schema_version": 1,
+  "status": "candidate",
+  "summary": "r202 的 TTFT 增量主要落在 P 排队。r220 的 PCP+DCP 降低热 C32 时延但增加冷 TTFT，且 TP4 仍更快。设备打流、池回读和 P→D 分别验证。",
+  "supersedes": [],
+  "tags": [
+    "诊断",
+    "URMA",
+    "UBoE",
+    "PCP",
+    "DCP",
+    "P排队",
+    "QSA",
+    "Mooncake"
+  ],
+  "title": "逐层池化定位：分开测池回读、P 端集合通信和 P→D",
+  "updated_at": "2026-12-07"
+}

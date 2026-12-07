@@ -1,0 +1,86 @@
+{
+  "applies_to": {
+    "hardware": [
+      "Ascend950DT"
+    ],
+    "models": [
+      "Qwen3.8-Flash-Next"
+    ],
+    "software_versions": {
+      "AISBench": null,
+      "vLLM-Ascend nightly": "r202"
+    },
+    "workload_modes": [
+      "PD disaggregation",
+      "TP4 PP2",
+      "AISBench finite batch",
+      "128K+1 C32"
+    ]
+  },
+  "body": {
+    "attempts": [
+      "另一诊断副本同时更换为 device_uboe 池、MemFabric 核心库，QoS 为 0，Mooncake 未强制协议。冷预热约 760.7 s，P 逐层等待早于 D 的 Mooncake 超时。停止前已发 99/128，生成 1 token 的请求 5 条，确认超时 62，仍在途 32。该轮没有有效 TTFT 或吞吐。",
+      "设备微测曾用 MemFabric 验证两个方向通过，每个方向 0 号卡、每组 15 轮、每轮 32 MiB。64 KiB/1 MiB 分段写中位 25.94–26.53/40.48–41.14 GB/s，读 22.70–23.70/31.27–32.55 GB/s，端口分布与双口线速未确认。",
+      "旧现场组合复跑 r202 时，P 的 FIA 缺模块需要配套 attention_dispatch/qsa/fia 文件。MemCache 1.3.x 配镜像默认 MemFabric 1.5.x 时 Meta ABI 失败，只回配 1.3.0 host 库后首次写池仍报 HYBM 507018，连匹配 AICPU OPP 设备包一起配齐后才通过。另一无补丁脚本交付只完成参数与库加载静态核对。",
+      "URMA 池加 P→D UBoE 在 DRAM24 首次出现 Mooncake WRITE failed，恢复后完成 R1。该路径只有 DRAM1 两轮用于均值，DRAM2/24 是一轮有效记录。"
+    ],
+    "confirmed_findings": [
+      "该配置的池化损耗主要体现为 P 服务节拍变慢后排队增加。MF_DEVICE_UB_QOS 作用于 MemFabric 设备通道，ASCEND_GLOBAL_RESOURCE_CONFIG 的 uboe:device 作用于所选 Mooncake/HIXL 路径，池协议仍由自身配置决定。"
+    ],
+    "hypotheses": [
+      "将 27、31 层改为 PP 后段独立驻留可减少后续分块回读，后续 r210 组合采用了该设置。单独收益未量化。"
+    ],
+    "limitations": [
+      "批读字节数为 worker 请求量汇总。回读传输、加载线程与事件排队、TP 同步、共享槽复用及 P→D 推送等待，现有证据未拆出各自贡献。纯 UBoE 池诊断有多个共变量，能跑通的设备微测只证明方向可用。"
+    ],
+    "next_step": "复测按同一输入与镜像分别核对池配置、进程解析出的 Mooncake 协议、QoS 和库指纹，再用 P 直连与 Proxy 的阶段差配合逐 rank 的回读、集合通信与传输完成时间定位。",
+    "observations": [
+      "S16 HBM 单前缀 175,392 token/s、21.068 s，URMA 单前缀 163,763 token/s、22.560 s。P 平均排队 19.181→20.561 s，P Prefill 1.578→1.696 s。URMA 32 前缀池峰 244.18 GiB（单前缀 90.31 GiB），TTFT 仅再增加 0.235 s，分配失败和驱逐为 0。",
+      "S64 正式 R1–R2 再现同方向。HBM 173,114 token/s、21.388 s，URMA 161,805 token/s、22.842 s，P 排队 19.503→20.845 s，约占 TTFT 增量 92%。",
+      "S16 单前缀正式窗口，P worker 约 1,929 GiB 批读请求量及 29.5 万次批读。新算尾段约 13,364 token，P4096 至少拆 4 步。P 全局层号与 24/24 PP 切分取交集，旧七层全在第一段，后段实际独立层为空。",
+      "保留 device_urma 池并强制 P→D UBoE 的 r202 复测，DRAM1 三轮 157,521.8505/163,242.993/163,251.3548 token/s，R2–R3 均值 163,247.1739、22.63665 s。DRAM2、DRAM24 各一轮通过，分别 161,254.0207/160,502.8332 token/s。"
+    ],
+    "protocol": "双机各 8 张 A5，P TP4/PP2/DP1、D TP4/PP1/DP2。S16 标准批次为 128K+1、C32、128 条、名义 90% 前缀。HBM/URMA 同组正式输入哈希与 P 命中一致，每批 15,073,280 hit token，抢占 0。",
+    "task": "区分稳定但慢的 URMA 回读路径、MemFabric 池协议、Mooncake 的 P→D 传输协议和设备直连症状。"
+  },
+  "created_at": "2026-12-07",
+  "evidence": [
+    {
+      "ref": "artifact:case-qwen38-r202-pooling-degradation-20261130/sources.md",
+      "role": "项目来源与证据边界",
+      "sha256": "e5b0ad1e6e2ad260f34ec05389b814ebe72ccde21485083b459f45cb38d5e42d"
+    },
+    {
+      "ref": "artifact:case-qwen38-r202-pooling-degradation-20261130/urma-plus-uboe-rounds.csv",
+      "role": "通过五轮原始指标",
+      "sha256": "e8be880d5a5076a3cdb800bfabadea4fb5eb151b2ae6f35031c7bcad696ab7a0"
+    },
+    {
+      "ref": "artifact:case-qwen38-r202-pooling-degradation-20261130/urma-plus-uboe-summary.csv",
+      "role": "DRAM1 正式轮均值",
+      "sha256": "55b182cbca8fded4d4eba1a260108cea7bb304dc0a0a304b6e3031b3752d2b21"
+    }
+  ],
+  "id": "case-qwen38-r202-pooling-degradation-20261130",
+  "kind": "case",
+  "observed_at": "2026-11-30",
+  "related_ids": [
+    "case-qwen38-pd-pool-urma-uboe-128k-20261125"
+  ],
+  "schema_version": 1,
+  "status": "partial",
+  "summary": "同批 HBM 单前缀至 URMA 单前缀，TTFT 21.068→22.560 s，总吞吐 −6.63%，P 排队增量解释约 93% 的 TTFT 差值。另一次纯 UBoE 池诊断中止，保留 URMA 池与 P→D UBoE 的另一轮通过 5×128 请求。",
+  "supersedes": [],
+  "tags": [
+    "r202",
+    "URMA",
+    "UBoE",
+    "P排队",
+    "Mooncake",
+    "QoS",
+    "共享缓冲",
+    "128K"
+  ],
+  "title": "Qwen3.8 Flash Next r202 双机池化：P 排队主导劣化，URMA 与 UBoE 拆分定位",
+  "updated_at": "2026-12-07"
+}

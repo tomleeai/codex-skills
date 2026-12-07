@@ -1,0 +1,26 @@
+{
+  "cases": {
+    "pool-urma+PCP+DCP": [
+      "DRAM1",
+      "DRAM24",
+      "DRAM32"
+    ]
+  },
+  "rounds": [
+    1,
+    2,
+    3
+  ],
+  "average_rounds": [
+    2,
+    3
+  ],
+  "p_batch_tokens": 32768,
+  "d_batch_tokens": 4096,
+  "input_len": 131072,
+  "output_len": 1,
+  "concurrency": 32,
+  "requests": 128,
+  "repeat_rate": 0.9,
+  "expected_hit_tokens_per_request": 117760
+}

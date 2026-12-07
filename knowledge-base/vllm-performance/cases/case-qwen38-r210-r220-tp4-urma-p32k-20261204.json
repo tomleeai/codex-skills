@@ -1,0 +1,102 @@
+{
+  "applies_to": {
+    "hardware": [
+      "Ascend950DT"
+    ],
+    "models": [
+      "Qwen3.8-Flash-Next"
+    ],
+    "software_versions": {
+      "AISBench": null,
+      "vLLM-Ascend nightly": "r210 / r220"
+    },
+    "workload_modes": [
+      "PD disaggregation",
+      "TP4 PP2",
+      "128K+1 C32",
+      "multi-prefix"
+    ]
+  },
+  "body": {
+    "attempts": [
+      "r210 AIV 配置曾在 D 图预热出现 IPC 注册 507899，最终有效 r210 用 CCU_SCHED；URMA PP 后段独立层加 27、31。未做各项单独吞吐 A/B。",
+      "r210 P64K 32 前缀在预热时两侧服务几乎同时退出，先退出方未知。r220 首个 HBM2 在 127/128 遇 DONE ACK 超时，补齐重试后进入 21 轮；NFS 中断时保留已成功 R2，留档后重跑 R3。",
+      "r207 的 HBM/URMA 和 r210 HBM 在 D 图预热出现 AivAllReduceSoleMeshOneShot 507899，单关 npugraph_ex 仍复现。普通 Torch 缓冲区不能直接导出 IPC key，ACL 分配可导出，但两者简化 AllReduce 图回放均过；未匹配实际服务缓冲区。r202 同 AIV 设置成功，后续 r210 CCU_SCHED 组合可运行，缺同版单变量与确证根因。"
+    ],
+    "confirmed_findings": [
+      "P32K 是 r210 此负载中完整覆盖并吞吐最高的实测档。r220 的 32 前缀与 UBoE 结果以本批自己的基线和正式轮判分。"
+    ],
+    "limitations": [
+      "r210 6144 普通逐层与 16K–64K 共享缓冲之间存在布局差异。r210 与 r220 正式轮次口径不同，跨版本结果只比较部署。1/24/32 前缀均与单前缀 HBM 比较，属于验收门槛。"
+    ],
+    "next_step": "重验类似负载时以同机同档 HBM 建门槛，保留每个正式轮，结合 P 实际批 token、排队、Prefill、P90 和池命中定位。",
+    "observations": [
+      "r210 普通逐层布局，同取 R1–R2，P 4096→6144 使 URMA 1、24 前缀总吞吐 +36.44%、+32.18%。6144 同档 HBM 375,660.1998 token/s，URMA 346,611.7947／351,942.9426，仍分别低 7.73%／6.31%。",
+      "r210 后续共享缓冲扫描 22 个有效轮次。P16K HBM 421,838，URMA 1/24/32 为 410,804/411,926/422,778 token/s。P32K HBM 441,595.0293，URMA 439,644.8384/431,126.187/444,678.0167（−0.4416%／−2.3707%／+0.6981%）。P64K HBM 427,270，URMA 1/24 为 426,249/428,286，32 前缀首轮中断。",
+      "r210 URMA 单前缀 P16K→P32K，P 排队 6.974→5.314 s，TTFT 9.109→8.655 s，吞吐 +7.02%。升到 P64K 后排队约再降 1.21 s，Prefill 约增加 1.63 s，TTFT 回升至 9.103 s，吞吐低于 P32K 3.05%。",
+      "r220 P32K 共 21 个有效轮次，R1 预热、R2–R3 均值。HBM 446,184.8465 token/s、TTFT 8.4933 s，门槛 423,875.6041。纯 URMA 1/24/32 前缀总吞吐 433,135.3334/427,555.48/417,813.1044，TTFT 8.7522/8.8691/9.08775 s。32 前缀 R2 低于门槛、R3 通过，正式均值低 6.3587%。",
+      "r220 URMA+UBoE 1/24/32 为 343,083.0957/259,156.0507/261,902.3302 token/s，比同前缀纯 URMA 低 20.7908%/39.3866%/37.3159%。三档均低于 HBM 门槛。正式池化轮次抢占、驱逐为 0。",
+      "r210 P4096 的原矩阵 HBM 297,856.54 token/s；共享槽 URMA 单前缀 256,324.17（−13.94%），TTFT 12.3891→14.3989 s，P 排队 11.175→13.021 s。普通逐层同档单前缀 258,570.19，仅 +0.88%；批读请求 151,768→124,928，820.48→801.61 GiB 为 trace 请求量。共享槽 URMA 24 前缀 R2 出现 Meta 连接异常与 DRAM 段强制卸载，P 后续分块无 GVA 退出；这次中止同时观测到容量可用、零驱逐。",
+      "r210 P32K 的 24 前缀 R2 为 417,305.7373 token/s，单轮比门槛低 5.5004%（相对 HBM），两轮均值达线。"
+    ],
+    "protocol": "P TP4/PP2/DP1，D TP4/PP1/DP2，D batched tokens 固定 4096。每轮 128 个 131,072 输入和 1 输出 token 请求，C32，名义前缀 90%。正式比较使用 AISBench 总 token 吞吐，门槛为该档 HBM 单前缀（历史标签 HBM2）的 95%。",
+    "task": "在保留逐层池化与双机 PD 的条件下，定位 P 侧批 token 预算的吞吐拐点，再用 r220 和 UBoE 路径复测。"
+  },
+  "created_at": "2026-12-07",
+  "evidence": [
+    {
+      "ref": "artifact:case-qwen38-r210-r220-tp4-urma-p32k-20261204/sources.md",
+      "role": "项目来源与证据边界",
+      "sha256": "d882271330f421ac5ccf7fda0c47bce797cb5efe4d99b6687379b9dbb7837af8"
+    },
+    {
+      "ref": "artifact:case-qwen38-r210-r220-tp4-urma-p32k-20261204/r210-comparison-rounds.csv",
+      "role": "r210 逐轮与排队指标",
+      "sha256": "84c377558845e8fe23c3be2732a8a1394bb08168c395756bf913770a9be086e0"
+    },
+    {
+      "ref": "artifact:case-qwen38-r210-r220-tp4-urma-p32k-20261204/r210-6144-rounds.csv",
+      "role": "普通逐层 P6144 同参结果",
+      "sha256": "18e96f12bc249de3fe5b295748ffa6371fa0bf78b77ccb3644356c001e430297"
+    },
+    {
+      "ref": "artifact:case-qwen38-r210-r220-tp4-urma-p32k-20261204/r210-p32k-reference.csv",
+      "role": "共享缓冲 P32K 逐轮成绩",
+      "sha256": "8607ee0182c58bea40522d294223735bd895d15cc9c1eeaecccf813e5572ca85"
+    },
+    {
+      "ref": "artifact:case-qwen38-r210-r220-tp4-urma-p32k-20261204/r220-p32k-rounds.csv",
+      "role": "r220 全部有效轮和正式汇总",
+      "sha256": "e6bb2de84d60260269a14532ace9064661d56c43b4c1cea1dc6b6eabf1070cf2"
+    },
+    {
+      "ref": "artifact:case-qwen38-r210-r220-tp4-urma-p32k-20261204/r220-p32k-archive.png",
+      "role": "r220 性能归档图",
+      "sha256": "0b19d8d868d5e7f115b18e198fceaf4ce764f2b9193601417882f43239f2a8c5"
+    }
+  ],
+  "id": "case-qwen38-r210-r220-tp4-urma-p32k-20261204",
+  "kind": "case",
+  "observed_at": "2026-12-04",
+  "related_ids": [
+    "case-qwen38-r202-pooling-degradation-20261130",
+    "case-qwen38-pd-pool-urma-uboe-128k-20261125"
+  ],
+  "schema_version": 1,
+  "status": "verified",
+  "summary": "C32、128K+1 下，r210 P32K 三档纯 URMA 达到同档 HBM 95% 吞吐门槛。r220 同 P32K/D4096 下，仅纯 URMA 1、24 前缀达标，32 前缀 −6.36%，URMA+UBoE 三档均未达标。",
+  "supersedes": [],
+  "tags": [
+    "r210",
+    "r220",
+    "TP4",
+    "PP2",
+    "P32K",
+    "URMA",
+    "UBoE",
+    "AISBench",
+    "5%门槛"
+  ],
+  "title": "Qwen3.8 Flash Next TP4 双机池化：r210 选 P32K，r220 的 32 前缀和 UBoE 未过门槛",
+  "updated_at": "2026-12-07"
+}

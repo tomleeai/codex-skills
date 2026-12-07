@@ -1,0 +1,47 @@
+{
+  "protocol": {
+    "cases": {
+      "pool-urma+PCP": [
+        "DRAM1",
+        "DRAM24",
+        "DRAM32"
+      ],
+      "pool-urma+PCP+DCP": [
+        "DRAM1",
+        "DRAM24",
+        "DRAM32"
+      ]
+    },
+    "rounds": [
+      1,
+      2,
+      3
+    ],
+    "average_rounds": [
+      2,
+      3
+    ],
+    "p_batch_tokens": 32768,
+    "d_batch_tokens": 4096,
+    "input_len": 131072,
+    "output_len": 1,
+    "concurrency": 32,
+    "requests": 128,
+    "repeat_rate": 0.9,
+    "expected_hit_tokens_per_request": 117760
+  },
+  "dataset_sha256": {
+    "DRAM1": {
+      "GSM8K-in131072-num128-Qwen3.8-Flash-Next-w4a8-mxfp-repeatRate0.9.jsonl": "6cb47cbb79fc305c3cbc0887c8d25e06320f758f7b1408ff9098b90f3af260cb",
+      "prefix-GSM8K-in117964-num1-Qwen3.8-Flash-Next-w4a8-mxfp.jsonl": "3813e046dd1e7d7ca26ff111b4af4a1732934d28f5a7c886eb494413dcd46a21"
+    },
+    "DRAM24": {
+      "GSM8K-in131072-num128-Qwen3.8-Flash-Next-w4a8-mxfp-repeatRate0.9.jsonl": "5ff6dfbbf3bb6a5b32d74246b36db06f30b75eca063ede92223fe791cdd6f085",
+      "prefix-GSM8K-in117964-num24-Qwen3.8-Flash-Next-w4a8-mxfp.jsonl": "a73df99a801786945c91e6114960ae3632ebcd317b6f6168a3770b62b3d1fe97"
+    },
+    "DRAM32": {
+      "GSM8K-in131072-num128-Qwen3.8-Flash-Next-w4a8-mxfp-repeatRate0.9.jsonl": "c834d8d31f89a79a748075e479f73e793214cd8a1e4dac70b7d26763d3cb4ff2",
+      "prefix-GSM8K-in117964-num32-Qwen3.8-Flash-Next-w4a8-mxfp.jsonl": "9fb2b1ca371d0fd9535a3dee7e98c05abb225ab22275ceb26ca81d172e2c9b7d"
+    }
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "applies_to": {
+    "hardware": [
+      "Ascend950DT"
+    ],
+    "models": [
+      "Qwen3.8-Flash-Next"
+    ],
+    "software_versions": {
+      "vLLM-Ascend nightly": "r210 / r220"
+    },
+    "workload_modes": [
+      "AISBench finite batch",
+      "PD disaggregation",
+      "128K+1 C32"
+    ]
+  },
+  "body": {
+    "apply_when": [
+      "以池化相对 HBM 的有限批次性能作为验收目标。"
+    ],
+    "avoid_when": [
+      "不同批 token、布局、版本、输入哈希、实测命中或计分规则的历史结果只能按整体组合解读。"
+    ],
+    "guidance": "先固定每档 HBM 和正式轮汇总方式，再校验 token 长度、请求成功、峰值并发、前缀命中、抢占与驱逐。保留正式轮中低于门槛的结果。名义前缀比例和计数器的实际池命中分别记录。",
+    "limitations": [
+      "单前缀 HBM 给多前缀定门槛时，明确是验收参照。对存储介质作因果判断需要相同前缀布局和其余条件。"
+    ]
+  },
+  "created_at": "2026-12-07",
+  "evidence": [
+    {
+      "ref": "case:case-qwen38-r210-r220-tp4-urma-p32k-20261204",
+      "role": "现场对照案例"
+    },
+    {
+      "ref": "case:case-qwen38-fm16-r190-r198-regression-20261127",
+      "role": "现场对照案例"
+    }
+  ],
+  "id": "lesson-pooling-acceptance-match-baseline-and-rounds-20261207",
+  "kind": "lesson",
+  "observed_at": "2026-12-04",
+  "related_ids": [
+    "case-qwen38-r210-r220-tp4-urma-p32k-20261204",
+    "case-qwen38-fm16-r190-r198-regression-20261127"
+  ],
+  "schema_version": 1,
+  "status": "verified",
+  "summary": "r210 P6144 用 P4096 历史基线看似提升，用 P6144 同参基线仍差 6.31%–7.73%。r220 P32K 的 32 前缀通过一轮，正式均值仍低于 HBM 6.36%。",
+  "supersedes": [],
+  "tags": [
+    "吞吐门槛",
+    "同参基线",
+    "P32K",
+    "AISBench",
+    "冷缓存",
+    "正式轮"
+  ],
+  "title": "池化验收：用同档 HBM 和约定正式轮判断吞吐门槛",
+  "updated_at": "2026-12-07"
+}

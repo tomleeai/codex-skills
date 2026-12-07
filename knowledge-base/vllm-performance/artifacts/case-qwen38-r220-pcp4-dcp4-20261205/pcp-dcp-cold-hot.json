@@ -1,0 +1,116 @@
+{
+  "mode": "pcp-dcp-pool",
+  "status": "complete",
+  "canary": {
+    "ttft_s": 7.530876000000717,
+    "e2e_s": 7.531170900000689,
+    "usage": {
+      "prompt_tokens": 8,
+      "total_tokens": 9,
+      "completion_tokens": 1
+    },
+    "text": " three"
+  },
+  "canary_16": {
+    "ttft_s": 6.5644978000000265,
+    "e2e_s": 6.645079599999917,
+    "usage": {
+      "prompt_tokens": 10,
+      "total_tokens": 26,
+      "completion_tokens": 16
+    },
+    "text": "\n\n<think>\nThe user is asking me to finish a list that starts with \""
+  },
+  "cold": [
+    {
+      "ttft_s": 16.563114399999904,
+      "e2e_s": 16.570902000000387,
+      "usage": {
+        "prompt_tokens": 131072,
+        "total_tokens": 131080,
+        "completion_tokens": 8
+      },
+      "text": " records start here. Continue with one word"
+    },
+    {
+      "ttft_s": 12.998024299999997,
+      "e2e_s": 13.007947799999783,
+      "usage": {
+        "prompt_tokens": 131072,
+        "total_tokens": 131080,
+        "completion_tokens": 8
+      },
+      "text": " records start here. Continue with one word"
+    },
+    {
+      "ttft_s": 11.249378700000307,
+      "e2e_s": 11.257702800000516,
+      "usage": {
+        "prompt_tokens": 131072,
+        "total_tokens": 131080,
+        "completion_tokens": 8
+      },
+      "text": " records start here. Continue with one word"
+    },
+    {
+      "ttft_s": 11.231496699999298,
+      "e2e_s": 11.239846499999658,
+      "usage": {
+        "prompt_tokens": 131072,
+        "total_tokens": 131080,
+        "completion_tokens": 8
+      },
+      "text": " records start here. Continue with one word"
+    }
+  ],
+  "warm": [
+    {
+      "ttft_s": 14.519653599999401,
+      "e2e_s": 14.525101100000029,
+      "usage": {
+        "prompt_tokens": 131072,
+        "total_tokens": 131080,
+        "completion_tokens": 8
+      },
+      "text": " now. Continue with the next word."
+    },
+    {
+      "ttft_s": 27.33734319999985,
+      "e2e_s": 27.343043099999704,
+      "usage": {
+        "prompt_tokens": 131072,
+        "total_tokens": 131080,
+        "completion_tokens": 8
+      },
+      "text": " now. Continue with the next word."
+    },
+    {
+      "ttft_s": 30.39194800000041,
+      "e2e_s": 30.399741399999584,
+      "usage": {
+        "prompt_tokens": 131072,
+        "total_tokens": 131080,
+        "completion_tokens": 8
+      },
+      "text": " now. Continue with the next word."
+    },
+    {
+      "ttft_s": 30.26209480000034,
+      "e2e_s": 30.26864040000055,
+      "usage": {
+        "prompt_tokens": 131072,
+        "total_tokens": 131080,
+        "completion_tokens": 8
+      },
+      "text": " now. Continue with the next word."
+    }
+  ],
+  "warm_stats": {
+    "requests": 4,
+    "wall_s": 30.411656100000073,
+    "ttft_avg_s": 25.6277599,
+    "ttft_p90_s": 30.39194800000041,
+    "input_tps": 17239.70566667031
+  },
+  "pool_hit_delta": 393216.0
+}
