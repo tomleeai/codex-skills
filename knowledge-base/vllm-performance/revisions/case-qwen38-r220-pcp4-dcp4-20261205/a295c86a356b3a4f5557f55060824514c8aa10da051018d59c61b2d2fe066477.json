@@ -1,0 +1,107 @@
+{
+  "applies_to": {
+    "hardware": [
+      "Ascend950DT"
+    ],
+    "models": [
+      "Qwen3.8-Flash-Next"
+    ],
+    "software_versions": {
+      "AISBench": null,
+      "vLLM-Ascend nightly": "r220"
+    },
+    "workload_modes": [
+      "PD disaggregation",
+      "PCP4 DCP4",
+      "128K+1 C32",
+      "128K+8 C4",
+      "URMA layerwise"
+    ]
+  },
+  "body": {
+    "attempts": [
+      "PCP4 的 24 前缀首次预热 127/128 出现 DONE ACK 超时。给两组 P 应用同一重试补丁后从该轮续跑，PCP4 单前缀沿用补丁前已通过的结果。",
+      "另有 r220 两台各 8 卡 PD 混部 PCP4 的 kv_both 部署静态校验，通过 Bash、JSON 和补丁应用。共享缓冲要求 kv_producer，该混部脚本用逐层独立缓冲。该分支的模型启动、推理、跨机命中待实测。"
+    ],
+    "confirmed_findings": [
+      "r220 本地实现下，PCP4+DCP1 的 QSA 在组内复制历史 KV，以 PCP 代表写池，需要恢复的 rank 分别读回。DCP4 在 PCP 轴按 token 分片常驻、回读和发送，P 内注意力仍需组内聚合同一历史视图，P→D 仍需转换为 D 的 TP head 布局。分片和其实现中的预取/重叠共同构成实测配置。"
+    ],
+    "hypotheses": [
+      "高命中时新算尾段短，历史 KV 聚合与按 token 到按 head 的交接可以解释性能差距方向。各阶段对 C32 的量化贡献仍待配对。"
+    ],
+    "limitations": [
+      "C4 只有每组各一批，75% 实测命中与 C32 89.84% 不同。引擎日志容量未证明服务并发上限。TP4 与 PCP 是跨批参考，DCP4 与重叠开关未做单变量比较。"
+    ],
+    "next_step": "同输入直测 P 和走 Proxy，并分别对比 DCP1、DCP4 同步、DCP4 重叠，采样各 rank 的池回读、QSA/HCCL 和传输完成。",
+    "observations": [
+      "C32 通过 18 批、2304/2304。1/24/32 前缀的 PCP4→PCP4+DCP4 总吞吐分别 28,966.61405→97,873.26155、29,676.9871→97,317.0147、29,608.695→96,496.868 token/s。平均 TTFT 131.5067→38.87405、128.2786→39.0707、128.8038→39.35765 s。实测池命中均 89.8444%，抢占、驱逐为 0。",
+      "独立 128K+8 实验同一 D 实例，每组顺序 4 个冷请求，再并发 4 个池命中请求。单条实际池命中 98,304 token（75%）。冷 TTFT 8.03→13.01 s，热 TTFT 30.30→25.63 s，热批有效输入吞吐 14,977→17,240 token/s。P 引擎可分配 KV 2,822,292→9,990,678 token（3.54 倍）。",
+      "一条热请求 profiler 中，每个 P rank 有 24 次约 25.5 MiB 四 rank all-gather，其中 12 次与 LightningIndexerV2 相交，相交单次覆盖 11.4%–96.3%。",
+      "跨批参考同基础 r220、P32K/D4096、C32。TP4/PP2 单/32 前缀为 433,135/417,813 token/s，约为 PCP4 的 14.95/14.11 倍，为 PCP4+DCP4 的 4.43/4.33 倍。",
+      "池从未命中到命中有独立对照：修 Mamba 键前已出现 1,088 个新键、16/16 抽样元数据有效；用相同 prompt 与 96K checkpoint 两方式复测，外部命中增量仍为 0。跟踪到 scheduler 与 worker 仅因进程本地 mamba_block_size 不同生成了不同键，改从共享的解析后 cache-group 规格推导，异构组按有序大小编码。现场四热请求各命中 98,304。精确主线单差量仅 16 项 CPU 通过，现场 r220/r228 是补丁组合验收。"
+    ],
+    "protocol": "P TP1/PP2/PCP4、DCP1 或 DCP4，D TP4/PP1/DP2/PCP1/DCP1，双机各 8 卡，P32K/D4096，MTP3、URMA 逐层池化及 Mooncake。AISBench 为 C32、每批 128×131072+1、名义前缀 0.9，1/24/32 三档，R1 预热、R2–R3 均值。",
+    "task": "衡量 P 端 PCP 与 DCP 布局的吞吐、首 token 延迟、KV 容量和通信量，保留低并发冷/热和高并发热前缀两种口径。"
+  },
+  "created_at": "2026-12-07",
+  "evidence": [
+    {
+      "ref": "artifact:case-qwen38-r220-pcp4-dcp4-20261205/sources.md",
+      "role": "项目来源与证据边界",
+      "sha256": "7ed38974e742a9f0ae4318b063c47987793b027b86f5f535f7df69351fb8bd1a"
+    },
+    {
+      "ref": "artifact:case-qwen38-r220-pcp4-dcp4-20261205/aisbench-rounds.csv",
+      "role": "18 批逐轮数据与命中计数",
+      "sha256": "d450616108750ffe76947344c78f608874872bdebf8e7a2384f6dbfe374e8379"
+    },
+    {
+      "ref": "artifact:case-qwen38-r220-pcp4-dcp4-20261205/aisbench-summary.csv",
+      "role": "正式两轮汇总",
+      "sha256": "85c258b46012fec8866bfa5bb99f3a79844a5f25aa40ce0a6e5ab43770f2c7c4"
+    },
+    {
+      "ref": "artifact:case-qwen38-r220-pcp4-dcp4-20261205/aisbench-archive.png",
+      "role": "性能归档图",
+      "sha256": "a75fdecf6d836b498b55d642fb648db2b1fee9e41e27f6867eaf433aa2786ea2"
+    },
+    {
+      "ref": "artifact:case-qwen38-r220-pcp4-dcp4-20261205/pcp-cold-hot.json",
+      "role": "PCP4 冷/热逐请求 JSON",
+      "sha256": "dae233c446aab4a1389878bd3fe6b8a21628e8407f08e327cdf3b6215b2507b5"
+    },
+    {
+      "ref": "artifact:case-qwen38-r220-pcp4-dcp4-20261205/pcp-dcp-cold-hot.json",
+      "role": "PCP4+DCP4 冷/热逐请求 JSON",
+      "sha256": "c48b93abab168556b13c46ccd610fa085e919a42be300b1704f7fe67d44de8bf"
+    },
+    {
+      "ref": "artifact:case-qwen38-r220-pcp4-dcp4-20261205/protocol-digests.json",
+      "role": "原始协议与按前缀输入指纹",
+      "sha256": "e90c1f088d9493198034ef1f0feca26975b494a71edf97e801c020d513f13131"
+    }
+  ],
+  "id": "case-qwen38-r220-pcp4-dcp4-20261205",
+  "kind": "case",
+  "observed_at": "2026-12-05",
+  "related_ids": [
+    "case-qwen38-r210-r220-tp4-urma-p32k-20261204"
+  ],
+  "schema_version": 1,
+  "status": "verified",
+  "summary": "r220 A5 双机 URMA 热前缀下，PCP4+DCP4 比 PCP4 的总吞吐高 3.26–3.38 倍、TTFT 低约 69–70%。独立冷/热实验显示引擎 KV 容量 3.54 倍，冷 TTFT 却上升 62.1%。同基础镜像 TP4 的单/32 前缀吞吐仍约为 PCP4+DCP4 的 4.43/4.33 倍。",
+  "supersedes": [],
+  "tags": [
+    "r220",
+    "PCP4",
+    "DCP4",
+    "QSA",
+    "KV容量",
+    "all-gather",
+    "LightningIndexerV2",
+    "热前缀",
+    "冷前缀"
+  ],
+  "title": "Qwen3.8 Flash Next r220 PCP4+DCP4：热 C32 恢复 3.26–3.38 倍，仍落后 TP4",
+  "updated_at": "2026-12-07"
+}

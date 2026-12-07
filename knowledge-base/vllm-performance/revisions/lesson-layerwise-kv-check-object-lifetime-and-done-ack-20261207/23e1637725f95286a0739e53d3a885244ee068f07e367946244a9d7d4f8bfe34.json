@@ -1,0 +1,75 @@
+{
+  "applies_to": {
+    "hardware": [
+      "Ascend950DT"
+    ],
+    "models": [
+      "Qwen3.8-Flash-Next"
+    ],
+    "software_versions": {
+      "MemCache": "1.3.0",
+      "vLLM-Ascend nightly": "r190 / r198 / r220 / r228"
+    },
+    "workload_modes": [
+      "PD disaggregation",
+      "URMA layerwise",
+      "MooncakeConnectorV2"
+    ]
+  },
+  "body": {
+    "apply_when": [
+      "P 或 D 在逐层缓存恢复、跨机 KV 交接或批尾等待，已能取得请求、对象或通道的时间线。"
+    ],
+    "avoid_when": [
+      "缺首错和逐对象生命周期，只看到高层等待或一般超时。不要把地址修复、读租约和 ACK 重试互相替代。"
+    ],
+    "guidance": "登记区间冲突追最后释放与索引。命中后失效追 READABLE、持租、驱逐及 worker 读。已落池却长期零命中，比较 scheduler/worker 从实际组规格生成的键。WRITE 完成后 DONE ACK 超时，只对相同 DONE 以新 REQ socket 有界重试并校验 ACK，接收端对请求和生产 rank 去重，保留尝试和最终失败计数。",
+    "limitations": [
+      "这些检查由不同版本的独立例证支撑。组件及具体补丁兼容性仍需目标版本验证。"
+    ]
+  },
+  "created_at": "2026-12-07",
+  "evidence": [
+    {
+      "ref": "case:case-qwen38-fm16-gva-lifecycle-20261123",
+      "role": "现场对照案例"
+    },
+    {
+      "ref": "case:case-qwen38-fm16-r190-r198-regression-20261127",
+      "role": "现场对照案例"
+    },
+    {
+      "ref": "case:case-qwen38-r220-pcp4-dcp4-20261205",
+      "role": "现场对照案例"
+    },
+    {
+      "ref": "case:case-qwen38-r228-pcp4-dcp4-retest-20261206",
+      "role": "现场对照案例"
+    }
+  ],
+  "id": "lesson-layerwise-kv-check-object-lifetime-and-done-ack-20261207",
+  "kind": "lesson",
+  "observed_at": "2026-12-06",
+  "related_ids": [
+    "case-qwen38-fm16-gva-lifecycle-20261123",
+    "case-qwen38-fm16-r190-r198-regression-20261127",
+    "case-qwen38-r220-pcp4-dcp4-20261205",
+    "case-qwen38-r228-pcp4-dcp4-retest-20261206"
+  ],
+  "schema_version": 1,
+  "status": "verified",
+  "summary": "地址索引残留、命中后淘汰、scheduler/worker 对象键不一致、传输后 ACK 超时有不同失败证据。保留 key、阶段及控制面计数，按对应影响面修补。",
+  "supersedes": [],
+  "tags": [
+    "GVA",
+    "read lease",
+    "MemCache",
+    "Mamba",
+    "namespace",
+    "Mooncake",
+    "DONE ACK",
+    "ZMQ"
+  ],
+  "title": "逐层 KV 故障：按 GVA 索引、读租约、对象键和 DONE ACK 查首错",
+  "updated_at": "2026-12-07"
+}

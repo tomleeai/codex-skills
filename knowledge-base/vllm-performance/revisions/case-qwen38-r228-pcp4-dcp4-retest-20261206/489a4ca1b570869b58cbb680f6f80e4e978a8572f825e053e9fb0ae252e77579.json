@@ -1,0 +1,100 @@
+{
+  "applies_to": {
+    "hardware": [
+      "Ascend950DT"
+    ],
+    "models": [
+      "Qwen3.8-Flash-Next"
+    ],
+    "software_versions": {
+      "AISBench": null,
+      "vLLM commit": "62d4bc3c7e33",
+      "vLLM-Ascend commit": "a28bbccfd85b",
+      "vLLM-Ascend nightly": "r228"
+    },
+    "workload_modes": [
+      "PD disaggregation",
+      "PCP4 DCP4",
+      "URMA layerwise",
+      "128K+1 C32"
+    ]
+  },
+  "body": {
+    "attempts": [
+      "worker 默认 interleave 导致 QSA 工作区初始化除零，只显式改 interleave 又触发块大小一致性检查。P 侧成对设置 --block-size 256 与 --cp-kv-cache-interleave-size 256 后通过。",
+      "首次单前缀 R2 在 123/128 时遇 DONE ACK 超时。仅 P 加每次新 REQ socket、有界重试并重启，D 沿用。重跑 9 批期间有 1 次重试，最终通知失败 0。",
+      "控制面独立回归使用真实 ZMQ 丢首 ACK，旧版两组失败，候选 5/5 通过。新 socket 只重发同一 DONE，按请求和 producer rank 去重，校验 ACK 的种类与请求 ID，现场最多 5 次。"
+    ],
+    "confirmed_findings": [
+      "与 r220 PCP4+DCP4 部署相比，三档 TTFT 改善 8.94%–9.54%、总吞吐改善 9.92%–10.53%。r228 用 #24687 同步 gather，r220 用含异步重叠的实现。"
+    ],
+    "hypotheses": [],
+    "limitations": [
+      "两版代码和运行时一并变化。同数据哈希证明负载对齐，变化不可单归因于同步 gather 或单个补丁；有效测试覆盖短批次 1-token 输出。"
+    ],
+    "next_step": "在同一版本上固定池、负载和数据集，独立验证通信调度变更。重跑按成功数、实际长度、池命中及控制面重试计数验收。",
+    "observations": [
+      "正式 1/24/32 前缀总吞吐 107,579.1653/107,564.7051/106,177.7428 token/s，平均 TTFT 35.34675/35.34250/35.83990 s，分轮 P90 的均值为 38.69275/38.79935/39.70410 s。",
+      "9 批 1152/1152，每批池命中 15,073,280／查询 16,777,088 token，实测 89.8444%。与 r220 按前缀数、轮次对应的数据集哈希一致，抢占、驱逐为 0，三档池峰均与 r220 一致。"
+    ],
+    "protocol": "双机各 8 卡 A5。P TP1/PP2/DP1/PCP4/DCP4，D TP4/PP1/DP2/PCP1/DCP1，P32K/D4096、URMA 逐层共享缓冲与 MooncakeConnectorV2。1/24/32 前缀，每批 C32、128×131072+1，R1 预热、R2–R3 均值。",
+    "task": "固定 r220 的有效负载、哈希和参数，在 r228 上复测 PCP4+DCP4 并记录启动与控制消息兼容问题。"
+  },
+  "created_at": "2026-12-07",
+  "evidence": [
+    {
+      "ref": "artifact:case-qwen38-r228-pcp4-dcp4-retest-20261206/sources.md",
+      "role": "项目来源与证据边界",
+      "sha256": "a0f884edc5373b10960868340e29416e22ac0345b7506c435b599ef67cc03f6f"
+    },
+    {
+      "ref": "artifact:case-qwen38-r228-pcp4-dcp4-retest-20261206/aisbench-rounds.csv",
+      "role": "9 批逐轮数据",
+      "sha256": "3708e539b58252b4e2d82f87508fea76957b3c6c28e80dcd70700f71adca2b57"
+    },
+    {
+      "ref": "artifact:case-qwen38-r228-pcp4-dcp4-retest-20261206/aisbench-summary.csv",
+      "role": "正式两轮均值",
+      "sha256": "31150bc2ec4d9a77aec48367d074bcafc0582c381440691b4e4c0730893050be"
+    },
+    {
+      "ref": "artifact:case-qwen38-r228-pcp4-dcp4-retest-20261206/protocol.json",
+      "role": "固定配置和压测协议",
+      "sha256": "a877209c48e12604f4ef9bf15cab10edb6b4e6c2177ca5a94226852be244040c"
+    },
+    {
+      "ref": "artifact:case-qwen38-r228-pcp4-dcp4-retest-20261206/batch-evidence.json",
+      "role": "每批输入指纹与校验计数",
+      "sha256": "b23b962ae435c54b86ac565183e64148388db878b3da25df9eb2c90291a2b284"
+    },
+    {
+      "ref": "artifact:case-qwen38-r228-pcp4-dcp4-retest-20261206/aisbench-archive.png",
+      "role": "r220/r228 成绩图",
+      "sha256": "c7b306787ed1ac5f793362bc391ceca30b4851f2d47da178ba44cf060f97e95e"
+    }
+  ],
+  "id": "case-qwen38-r228-pcp4-dcp4-retest-20261206",
+  "kind": "case",
+  "observed_at": "2026-12-06",
+  "related_ids": [
+    "case-qwen38-r220-pcp4-dcp4-20261205"
+  ],
+  "schema_version": 1,
+  "status": "verified",
+  "summary": "r228 A5 双机 PCP4+DCP4 同一套 C32 长前缀数据完成 9 批 1152 请求，较 r220 整套配置 TTFT 降 8.94%–9.54%、总吞吐升 9.92%–10.53%。P 侧块大小与 interleave 成对 256，补齐 DONE 新 socket 有界重试。",
+  "supersedes": [],
+  "tags": [
+    "r228",
+    "r220",
+    "PCP4",
+    "DCP4",
+    "Mooncake",
+    "DONE ACK",
+    "block size",
+    "interleave",
+    "UBoE",
+    "AISBench"
+  ],
+  "title": "Qwen3.8 Flash Next r228 PCP4+DCP4：同数据复测快约 10%，启动与 DONE 恢复",
+  "updated_at": "2026-12-07"
+}

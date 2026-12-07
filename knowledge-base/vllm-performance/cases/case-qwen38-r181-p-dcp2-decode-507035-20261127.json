@@ -1,0 +1,71 @@
+{
+  "applies_to": {
+    "hardware": [
+      "Ascend950DT"
+    ],
+    "models": [
+      "Qwen3.8-Flash-Next"
+    ],
+    "software_versions": {
+      "vLLM-Ascend nightly": "r181"
+    },
+    "workload_modes": [
+      "PD disaggregation",
+      "P DCP2",
+      "URMA layerwise",
+      "128K+1",
+      "128K+8"
+    ]
+  },
+  "body": {
+    "attempts": [
+      "替换传输实现与关图未恢复多 token。直连使用不同调度条件暴露首个设备错误，提供独立排查方向。"
+    ],
+    "confirmed_findings": [
+      "至少该次 D 直连的 507035 不要求远端 KV 传输存在。单 token 验证不足以通过多 token 端到端验收。"
+    ],
+    "hypotheses": [
+      "图、异步调度、MTP 或形成的设备地址布局可能相关。对照改变了调度条件，无法确认与原始 PP1 等待是同一内核根因。"
+    ],
+    "limitations": [
+      "没有通过目标配置多 token 验收。该错与 r207/r210 图预热的 AIV IPC 507899 属于不同首错。"
+    ],
+    "next_step": "对照固定版本的 D 本地多 token，按首次报错的算子与输入形状缩小复现，再回到完整 Proxy 和既定图/MTP配置验收。",
+    "observations": [
+      "P 侧 128K 冷/热各 1 token 均通过，热请求命中 126,976 token 并持有租约。诊断补丁下 Proxy 短、128K 冷、128K 热各 1 token 通过。",
+      "8 token 在原配置、D2H 或关闭图的尝试均在 D PP1 停滞。D 直连不提供 kv_transfer_params，未远端 fetch，保留图、关异步调度后出现 Index_bfloat16_high_performance_16 的 507035 地址页错。"
+    ],
+    "protocol": "双机各 8 卡，P DCP2、D DCP1，P/D TP4/PP2、MTP3，block size 和 stripe 均为 512，256 GiB URMA。现场曾用 D2H #19962 诊断补丁。",
+    "task": "给 P 端启用 DCP2，验证单 token、完整多 token，并用 D 直连辨别远端 KV 与 D 本地执行。"
+  },
+  "created_at": "2026-12-07",
+  "evidence": [
+    {
+      "ref": "artifact:case-qwen38-r181-p-dcp2-decode-507035-20261127/sources.md",
+      "role": "项目来源与证据边界",
+      "sha256": "722f76768c31d13bd143efda87dc6cfbf6784c6194c5e9ea766f71fd1141712d"
+    }
+  ],
+  "id": "case-qwen38-r181-p-dcp2-decode-507035-20261127",
+  "kind": "case",
+  "observed_at": "2026-11-27",
+  "related_ids": [
+    "case-qwen38-fm16-gva-lifecycle-20261123"
+  ],
+  "schema_version": 1,
+  "status": "partial",
+  "summary": "P-DCP2 的 128K 冷热及 Proxy 单 token 请求跑通。8-token 请求在 D PP1 停滞，D 直连绕过远端 KV 获取后以调度变化触发 Index 507035，故障收敛到 D 本地执行路径，内核根因待确认。",
+  "supersedes": [],
+  "tags": [
+    "r181",
+    "DCP2",
+    "507035",
+    "Index",
+    "MTP3",
+    "decode",
+    "D2H",
+    "128K"
+  ],
+  "title": "Qwen3.8 Flash Next r181 P-DCP2：128K 单 token 过，多 token 在 D 端报 507035",
+  "updated_at": "2026-12-07"
+}

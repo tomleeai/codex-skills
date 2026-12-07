@@ -1,0 +1,77 @@
+{
+  "applies_to": {
+    "hardware": [
+      "Ascend950DT"
+    ],
+    "models": [
+      "Qwen3.8-Flash-Next"
+    ],
+    "software_versions": {
+      "AISBench": null,
+      "vLLM-Ascend nightly": "r190 / r198"
+    },
+    "workload_modes": [
+      "PD disaggregation",
+      "AISBench finite batch",
+      "128K+1",
+      "multi-prefix"
+    ]
+  },
+  "body": {
+    "attempts": [
+      "r198 HCCL 4 这个实例另有缺 rootinfo/netLayer[2] 的底层证据，从各节点实时 DCMI/EID 生成 FM16 rootinfo 后恢复。Union GBSA 路径传 blockShapeX=8，现场算子包仅接受 1，P 侧改走标准 GBSA，关联 #23521。",
+      "r190/r198 现场组合分别涉及池化读租约 #23524/MemCache #760，以及数据面 WRITE 后控制面 DONE ACK 的超时恢复 #23233。服务 E2E 针对现场组合，单独上游提交的验收另计。"
+    ],
+    "confirmed_findings": [
+      "并发升高与前缀增多可以改变 HBM/DRAM 的性能关系，实测须分别对照。PP 切分提升引擎容量也可能降低整批吞吐。"
+    ],
+    "hypotheses": [],
+    "limitations": [
+      "旧栈的输入和指标口径与后续 C32 131,072 精确长度矩阵有差异。r190 用输入吞吐，r198 对比为总吞吐。HCCL error 4 的处理方法只适用于同时具备相应首错证据的情况。"
+    ],
+    "next_step": "迁移镜像时先确认实际构建已包含的运行时能力和补丁。沿用各并发各自的配对门槛，逐轮验证实际长度、成功、命中、抢占和重试。",
+    "observations": [
+      "r190 C8 HBM/D1/D2 输入吞吐 112,576.26/122,575.94/104,665.08 token/s，TTFT 8.69290/7.90255/9.32525 s。C32 吞吐 154,509.70/152,177.62/140,880.79，TTFT 24.24750/24.47330/26.61055 s。四档 URMA 相对同并发 HBM 分别为 +8.88%/−7.03%/−1.51%/−8.82%。",
+      "r198 C32 HBM/D1/D2 均两轮 128/128，总吞吐 171,892.75/162,826.97/161,253.68 token/s，池化 −5.27%/−6.19%。24/24 的 P4096 保留。23/25 引擎容量 +11.5%，D1 吞吐 −6.2%；P2048/4608/8192 候选亦较慢。"
+    ],
+    "protocol": "r190 512 GiB、FM16，P/D 各 8 卡挂载。C8 每轮 N32、C32 每轮 N128，各场景两轮正式，实际输入 131,122–131,126 token。HBM 仅单前缀。r198 C32 每组两轮、N128。",
+    "task": "保留同并发配对性能和上游修补的实际服务组合，避免把并发、前缀数和启动异常混记。"
+  },
+  "created_at": "2026-12-07",
+  "evidence": [
+    {
+      "ref": "artifact:case-qwen38-fm16-r190-r198-regression-20261127/sources.md",
+      "role": "项目来源与证据边界",
+      "sha256": "7d086a2b33d93fd0565ab94b5ad9c50a4be385f02293a61f585be5458990f1d2"
+    },
+    {
+      "ref": "artifact:case-qwen38-fm16-r190-r198-regression-20261127/r190-rounds.md",
+      "role": "r190 原报告的协议与 12 轮完整指标",
+      "sha256": "20494d7b79ed1ac39d191988803130df734c4e485dc3cb7360d435adf66caab3"
+    }
+  ],
+  "id": "case-qwen38-fm16-r190-r198-regression-20261127",
+  "kind": "case",
+  "observed_at": "2026-11-28",
+  "related_ids": [
+    "case-qwen38-fm16-gva-lifecycle-20261123",
+    "case-qwen38-pd-pool-urma-uboe-128k-20261125"
+  ],
+  "schema_version": 1,
+  "status": "verified",
+  "summary": "r190 完成 12 轮 960 请求，单前缀 URMA 相对单前缀 HBM 在 C8 +8.88%、C32 −1.51%，双前缀两档均落后。r198 完成 C32 三组实测，但两档池化仍低于单前缀 HBM 95% 门槛。",
+  "supersedes": [],
+  "tags": [
+    "r190",
+    "r198",
+    "FM16",
+    "URMA",
+    "128K",
+    "C8",
+    "C32",
+    "GBSA",
+    "rootinfo"
+  ],
+  "title": "Qwen3.8 Flash Next FM16 r190/r198：C8 与 C32 回归及逐层池化启动故障",
+  "updated_at": "2026-12-07"
+}

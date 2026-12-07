@@ -1,0 +1,78 @@
+{
+  "applies_to": {
+    "hardware": [
+      "Ascend950DT"
+    ],
+    "models": [
+      "Qwen3.8-Flash-Next"
+    ],
+    "software_versions": {
+      "AISBench": null,
+      "MemCache": "1.3.0"
+    },
+    "workload_modes": [
+      "PD disaggregation",
+      "TP4 PP2",
+      "128K+1 C8",
+      "URMA layerwise"
+    ]
+  },
+  "body": {
+    "attempts": [
+      "512 GiB 回移后另有 7/32 的私有快照无可读 GVA，缺逐 key 写入或淘汰证据。768 GiB 空池独立 D2 回移两轮均值 93,546.1434（相对 HBM −6.66%）；混 D1→D2 外部命中 3.002%/78.497%，吞吐均值 47,326.3018，现场回退原版 768 GiB。",
+      "1 TiB 空池 D1/D2 分测曾达线，连续混压第六批仍出现无可读 GVA。扩池可改善特定有限批次。"
+    ],
+    "confirmed_findings": [
+      "区间索引回移对应 GVA 地址复用顺序。读租约组合对命中后的淘汰竞态实施确认命中前为实际需要的所有 shard 拿全租约、同一步共享 key 去重、隔离 lease ID、Meta 对象锁内重验并在传输后释放。拿不全租约时回退重算。两者有各自的复现与验收。"
+    ],
+    "hypotheses": [],
+    "limitations": [
+      "256 GiB 是 950DT URMA 有限批次，租约 5 分钟，更长请求与 UBoE 待测。MemCache #760 精确提交 fdba7434 另有 CPU 866 通过、2 跳过，单独精确提交未做 NPU 实验。以历史单前缀 HBM 对比 D2 属于目标验收。"
+    ],
+    "next_step": "遇到无可读 GVA，先对齐对象 key 的 READABLE、查找、持租、驱逐和 worker 读时间线。遇到 GVA 区间登记失败，则核对该区间最后释放、索引删除及 Meta 地址复用的先后。",
+    "observations": [
+      "旧栈 P4096/C8 768 GiB 原版 D1、D2 两轮均值 113,169.5177/96,560.8289 input token/s，D2 达线。512 GiB 同配置 D2 因 GVA 问题只完成一轮。P8192 D1 均值 89,795.0389，P16384 单正式轮 51,441.7390，P4096 在该负载的实测更快。",
+      "原版 cfe30446 最后释放 GVA 仍延迟清理本地索引，Meta 可先复用地址。d137edf0 回移在一把锁内清理 key 与地址区间。CPU 8/11→11/11。768 GiB、同输入哈希与顺序的 D2 原版 5/32、首个错误 RegisterFromBatchAlloc，回移 32/32。",
+      "另一条固定失败批显示同 key 先 READABLE，scheduler 接受 110,592 token 命中，Meta 因空间不足淘汰，约 169 ms 后 worker 无可读 GVA。旧版固定第二批 14/32，读租约组合后该批 32/32。",
+      "URMA 256 GiB（每 rank 32 GiB）、P 本地 APC 关闭，原池同 P/Meta 连续 12 批 384/384，仍记录到驱逐。正式 D1 为 116,768.01/117,521.33，D2 为 97,877.24/97,140.07 input token/s。TTFT D1 约 8.22 s、D2 约 10.02 s。21 项回归通过。"
+    ],
+    "protocol": "历史 128K+1、名义 90% 前缀、C8、N32；HBM 历史单前缀 100,223.3409 input token/s，吞吐线 95,212.173855，TTFT 独立报告。此处 D1/D2 指前缀数。",
+    "task": "用同一请求以及对象生命周期证据区分地址登记冲突和外部缓存命中后失效，保留扩池与补丁的反例。"
+  },
+  "created_at": "2026-12-07",
+  "evidence": [
+    {
+      "ref": "artifact:case-qwen38-fm16-gva-lifecycle-20261123/sources.md",
+      "role": "项目来源与证据边界",
+      "sha256": "f58a38379202c76c806928e4cc646d933f45758abc2e807ba4e39a67a1869d00"
+    },
+    {
+      "ref": "artifact:case-qwen38-fm16-gva-lifecycle-20261123/gva-tracker-rounds.csv",
+      "role": "GVA 回移、原版、预热与正式逐轮数据",
+      "sha256": "083f951a66b3f512c30e7a206e44d0cc6941634548fb71f61edbd378d630ae01"
+    }
+  ],
+  "id": "case-qwen38-fm16-gva-lifecycle-20261123",
+  "kind": "case",
+  "observed_at": "2026-11-24",
+  "related_ids": [
+    "case-qwen38-pd-pool-urma-uboe-128k-20261125"
+  ],
+  "schema_version": 1,
+  "status": "verified",
+  "summary": "GVA tracker 清理回移使同输入 D2 5/32→32/32，但 768 GiB 空池性能未过线。另一个命中后驱逐竞态经读租约组合修复，在同一 256 GiB URMA 池持续驱逐下完成 384/384，D1/D2 吞吐均达线。",
+  "supersedes": [],
+  "tags": [
+    "GVA",
+    "read lease",
+    "驱逐",
+    "FM16",
+    "256GiB",
+    "768GiB",
+    "MemCache",
+    "D1",
+    "D2"
+  ],
+  "title": "Qwen3.8 Flash Next 950DT：512/768 GiB GVA 回移与 256 GiB 读租约实证",
+  "updated_at": "2026-12-07"
+}

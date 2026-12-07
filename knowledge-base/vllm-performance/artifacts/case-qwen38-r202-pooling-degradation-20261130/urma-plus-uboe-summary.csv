@@ -1,0 +1,2 @@
+model,case,ttft_ms,throughput_tok_s,ttft_ms_change_pct,throughput_tok_s_change_pct,pool_peak_gib
+qwen,DRAM1,22636.65,163247.1739,,,90.31167602539062
